@@ -184,6 +184,9 @@ def today_reservations(field_id=None):
 
 
 def add_flight_log(member_name, aircraft_id, date_str, duration_min, weather):
+    VALID_WEATHER = ('晴', '多云', '阴')
+    if weather not in VALID_WEATHER:
+        raise ValueError(f'天气必须是: {", ".join(VALID_WEATHER)}')
     conn = get_conn()
     c = conn.cursor()
     c.execute(
