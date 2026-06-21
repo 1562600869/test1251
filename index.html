@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>航模俱乐部管理系统</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f7fa; color: #333; }
+header { background: linear-gradient(135deg, #1e3a5f 0%, #2d5a87 100%); color: white; padding: 20px 30px; }
+header h1 { font-size: 24px; }
+header p { opacity: 0.9; font-size: 14px; margin-top: 4px; }
+nav { background: white; padding: 15px 30px; border-bottom: 1px solid #e1e8ed; display: flex; gap: 10px; flex-wrap: wrap; }
+nav button { padding: 8px 16px; border: 1px solid #d1d9e0; background: white; border-radius: 6px; cursor: pointer; font-size: 14px; transition: all 0.2s; }
+nav button.active { background: #2d5a87; color: white; border-color: #2d5a87; }
+nav button:hover:not(.active) { background: #f0f4f8; }
+main { padding: 30px; max-width: 1400px; margin: 0 auto; }
+.tab { display: none; }
+.tab.active { display: block; }
+.card { background: white; border-radius: 10px; padding: 24px; margin-bottom: 24px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+.card h2 { font-size: 18px; margin-bottom: 16px; color: #1e3a5f; }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.form-group { display: flex; flex-direction: column; }
+.form-group label { font-size: 13px; margin-bottom: 4px; color: #666; }
+.form-group input, .form-group select { padding: 8px 10px; border: 1px solid #d1d9e0; border-radius: 6px; font-size: 14px; }
+.form-group input:focus, .form-group select:focus { outline: none; border-color: #2d5a87; }
+.btn { padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; transition: background 0.2s; }
+.btn-primary { background: #2d5a87; color: white; }
+.btn-primary:hover { background: #1e3a5f; }
+.btn-success { background: #28a745; color: white; }
+.btn-success:hover { background: #218838; }
+.btn-warning { background: #ffc107; color: #333; }
+.btn-danger { background: #dc3545; color: white; }
+.btn-sm { padding: 4px 8px; font-size: 12px; }
+table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #e1e8ed; font-size: 14px; }
+th { background: #f8f9fa; font-weight: 600; color: #555; }
+tr:hover { background: #f8f9fa; }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 12px; font-weight: 500; }
+.badge-open { background: #d4edda; color: #155724; }
+.badge-closed { background: #f8d7da; color: #721c24; }
+.badge-maintenance { background: #fff3cd; color: #856404; }
+.badge-fix { background: #cce5ff; color: #004085; }
+.badge-heli { background: #e2d4f8; color: #5a32a3; }
+.badge-multi { background: #f8d7e4; color: #a3326b; }
+.badge-glider { background: #d1ecf1; color: #0c5460; }
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+.stat-card { background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%); padding: 20px; border-radius: 10px; text-align: center; }
+.stat-card .num { font-size: 32px; font-weight: bold; color: #2d5a87; }
+.stat-card .label { font-size: 14px; color: #666; margin-top: 4px; }
+.message { padding: 12px 16px; border-radius: 6px; margin-bottom: 16px; display: none; }
+.message.success { background: #d4edda; color: #155724; display: block; }
+.message.error { background: #f8d7da; color: #721c24; display: block; }
+.row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.today-date { font-size: 14px; color: #666; margin-bottom: 12px; }
+</style>
+</head>
+<body>
+<header>
+    <h1>航模俱乐部管理系统</h1>
+    <p>模型飞机档案 · 飞行场地预约 · 飞行日志</p>
+</header>
+
+<nav>
+    <button class="tab-btn active" data-tab="aircraft">飞机档案</button>
+    <button class="tab-btn" data-tab="fields">场地管理</button>
+    <button class="tab-btn" data-tab="reservations">时段预约</button>
+    <button class="tab-btn" data-tab="flightlogs">飞行日志</button>
+    <button class="tab-btn" data-tab="today">今日预约</button>
+    <button class="tab-btn" data-tab="stats">统计分析</button>
+</nav>
+
+<main>
+    <div id="msg" class="message"></div>
+
+    <div id="aircraft" class="tab active">
+        <div class="card">
+            <h2>添加飞机档案</h2>
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>机型名称</label>
+                    <input type="text" id="a-model" placeholder="如：T-28特洛伊人">
+                </div>
+                <div class="form-group">
+                    <label>类别</label>
+                    <select id="a-category">
+                        <option value="固定翼">固定翼</option>
+                        <option value="直升机">直升机</option>
+                        <option value="多旋翼">多旋翼</option>
+                        <option value="滑翔机">滑翔机</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>翼展(cm)</label>
+                    <input type="number" id="a-wingspan" min="1" placeholder="正整数">
+                </div>
+                <div class="form-group">
+                    <label>动力类型</label>
+                    <select id="a-power">
+                        <option value="油动">油动</option>
+                        <option value="电动">电动</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>会员姓名</label>
+                    <input type="text" id="a-name" placeholder="会员姓名">
+                </div>
+                <div class="form-group">
+                    <label>联系电话</label>
+                    <input type="text" id="a-phone" placeholder="手机号码">
+                </div>
+            </div>
+            <button class="btn btn-primary" onclick="addAircraft()">添加飞机</button>
+        </div>
+        <div class="card">
+            <h2>飞机档案列表</h2>
+            <table id="aircraft-table">
+                <thead><tr><th>ID</th><th>机型</th><th>类别</th><th>翼展</th><th>动力</th><th>会员</th><th>电话</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="fields" class="tab">
+        <div class="card">
+            <h2>添加场地</h2>
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>场地名称</label>
+                    <input type="text" id="f-name" placeholder="如：东草坪机场">
+                </div>
+                <div class="form-group">
+                    <label>类型</label>
+                    <select id="f-type">
+                        <option value="草坪">草坪</option>
+                        <option value="硬地">硬地</option>
+                        <option value="水面">水面</option>
+                        <option value="室内">室内</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>最大同时起飞架数</label>
+                    <input type="number" id="f-slots" min="1" placeholder="正整数">
+                </div>
+                <div class="form-group">
+                    <label>状态</label>
+                    <select id="f-status">
+                        <option value="开放">开放</option>
+                        <option value="关闭">关闭</option>
+                        <option value="维修">维修</option>
+                    </select>
+                </div>
+            </div>
+            <button class="btn btn-primary" onclick="addField()">添加场地</button>
+        </div>
+        <div class="card">
+            <h2>场地列表</h2>
+            <table id="fields-table">
+                <thead><tr><th>ID</th><th>场地名</th><th>类型</th><th>最大架数</th><th>状态</th><th>操作</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="reservations" class="tab">
+        <div class="card">
+            <h2>预约场地</h2>
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>选择场地</label>
+                    <select id="r-field"></select>
+                </div>
+                <div class="form-group">
+                    <label>日期</label>
+                    <input type="date" id="r-date">
+                </div>
+                <div class="form-group">
+                    <label>时段</label>
+                    <select id="r-slot">
+                        <option value="08:00-10:00">08:00-10:00</option>
+                        <option value="10:00-12:00">10:00-12:00</option>
+                        <option value="14:00-16:00">14:00-16:00</option>
+                        <option value="16:00-18:00">16:00-18:00</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>使用飞机</label>
+                    <select id="r-aircraft"><option value="">不指定</option></select>
+                </div>
+                <div class="form-group">
+                    <label>会员姓名</label>
+                    <input type="text" id="r-name" placeholder="会员姓名">
+                </div>
+                <div class="form-group">
+                    <label>联系电话</label>
+                    <input type="text" id="r-phone" placeholder="手机号码">
+                </div>
+            </div>
+            <button class="btn btn-primary" onclick="makeReservation()">提交预约</button>
+        </div>
+        <div class="card">
+            <h2>所有预约记录</h2>
+            <table id="res-table">
+                <thead><tr><th>ID</th><th>场地</th><th>类型</th><th>日期</th><th>时段</th><th>会员</th><th>飞机</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="flightlogs" class="tab">
+        <div class="card">
+            <h2>记录飞行</h2>
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>使用飞机</label>
+                    <select id="l-aircraft"></select>
+                </div>
+                <div class="form-group">
+                    <label>日期</label>
+                    <input type="date" id="l-date">
+                </div>
+                <div class="form-group">
+                    <label>飞行时长(分钟)</label>
+                    <input type="number" id="l-duration" min="1" placeholder="正整数">
+                </div>
+                <div class="form-group">
+                    <label>天气</label>
+                    <select id="l-weather">
+                        <option value="晴">晴</option>
+                        <option value="多云">多云</option>
+                        <option value="阴">阴</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>会员姓名</label>
+                    <input type="text" id="l-name" placeholder="会员姓名">
+                </div>
+            </div>
+            <button class="btn btn-primary" onclick="addFlightLog()">保存日志</button>
+        </div>
+        <div class="card">
+            <h2>飞行日志</h2>
+            <table id="log-table">
+                <thead><tr><th>ID</th><th>日期</th><th>会员</th><th>飞机型号</th><th>时长(分)</th><th>天气</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="today" class="tab">
+        <div class="card">
+            <h2>今日预约列表</h2>
+            <div class="row">
+                <div class="form-group">
+                    <label>选择场地查看</label>
+                    <select id="t-field"><option value="">全部场地</option></select>
+                </div>
+                <button class="btn btn-primary" onclick="loadToday()">查询</button>
+            </div>
+            <p id="today-date" class="today-date"></p>
+            <table id="today-table">
+                <thead><tr><th>ID</th><th>场地</th><th>类型</th><th>时段</th><th>会员</th><th>飞机</th><th>电话</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="stats" class="tab">
+        <div class="card">
+            <h2 id="stats-title">本月各场地类型预约统计</h2>
+            <div id="stats-grid" class="stats-grid"></div>
+        </div>
+    </div>
+</main>
+
+<script>
+const API = 'http://localhost:5192/api';
+
+function showMsg(text, type) {
+    const msg = document.getElementById('msg');
+    msg.textContent = text;
+    msg.className = 'message ' + type;
+    setTimeout(() => msg.className = 'message', 3000);
+}
+
+function getBadge(cls, text) {
+    return '<span class="badge badge-' + cls + '">' + text + '</span>';
+}
+
+function getCatBadge(cat) {
+    const map = {'固定翼':'fix','直升机':'heli','多旋翼':'multi','滑翔机':'glider'};
+    return getBadge(map[cat], cat);
+}
+
+function getStatusBadge(s) {
+    const map = {'开放':'open','关闭':'closed','维修':'maintenance'};
+    return getBadge(map[s], s);
+}
+
+async function loadAircraft() {
+    const res = await fetch(API + '/aircraft');
+    const data = await res.json();
+    const tbody = document.querySelector('#aircraft-table tbody');
+    tbody.innerHTML = data.data.map(a => `
+        <tr>
+            <td>${a.id}</td>
+            <td>${a.model_name}</td>
+            <td>${getCatBadge(a.category)}</td>
+            <td>${a.wingspan_cm}cm</td>
+            <td>${a.power_type}</td>
+            <td>${a.member_name}</td>
+            <td>${a.member_phone}</td>
+        </tr>
+    `).join('');
+
+    const selects = ['#r-aircraft', '#l-aircraft'];
+    selects.forEach(s => {
+        const sel = document.querySelector(s);
+        if (s === '#r-aircraft') {
+            sel.innerHTML = '<option value="">不指定</option>' + data.data.map(a => `<option value="${a.id}">${a.model_name} (${a.member_name})</option>`).join('');
+        } else {
+            sel.innerHTML = data.data.map(a => `<option value="${a.id}">${a.model_name} (${a.member_name})</option>`).join('');
+        }
+    });
+}
+
+async function addAircraft() {
+    const body = {
+        model_name: document.getElementById('a-model').value,
+        category: document.getElementById('a-category').value,
+        wingspan_cm: parseInt(document.getElementById('a-wingspan').value),
+        power_type: document.getElementById('a-power').value,
+        member_name: document.getElementById('a-name').value,
+        member_phone: document.getElementById('a-phone').value
+    };
+    const res = await fetch(API + '/aircraft', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(body)
+    });
+    const data = await res.json();
+    if (res.ok) {
+        showMsg(data.message, 'success');
+        ['a-model','a-wingspan','a-name','a-phone'].forEach(id => document.getElementById(id).value = '');
+        loadAircraft();
+    } else {
+        showMsg(data.error, 'error');
+    }
+}
+
+async function loadFields() {
+    const res = await fetch(API + '/fields');
+    const data = await res.json();
+    const tbody = document.querySelector('#fields-table tbody');
+    tbody.innerHTML = data.data.map(f => `
+        <tr>
+            <td>${f.id}</td>
+            <td>${f.name}</td>
+            <td>${f.type}</td>
+            <td>${f.max_slots}</td>
+            <td>${getStatusBadge(f.status)}</td>
+            <td>
+                <button class="btn btn-sm btn-success" onclick="updateStatus(${f.id}, '开放')">开放</button>
+                <button class="btn btn-sm btn-warning" onclick="updateStatus(${f.id}, '关闭')">关闭</button>
+                <button class="btn btn-sm btn-danger" onclick="updateStatus(${f.id}, '维修')">维修</button>
+            </td>
+        </tr>
+    `).join('');
+
+    const sel = document.querySelector('#r-field');
+    sel.innerHTML = data.data.map(f => `<option value="${f.id}">${f.name} (${f.type}) - ${f.status}</option>`).join('');
+
+    const tsel = document.querySelector('#t-field');
+    tsel.innerHTML = '<option value="">全部场地</option>' + data.data.map(f => `<option value="${f.id}">${f.name}</option>`).join('');
+}
+
+async function addField() {
+    const body = {
+        name: document.getElementById('f-name').value,
+        type: document.getElementById('f-type').value,
+        max_slots: parseInt(document.getElementById('f-slots').value),
+        status: document.getElementById('f-status').value
+    };
+    const res = await fetch(API + '/fields', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(body)
+    });
+    const data = await res.json();
+    if (res.ok) {
+        showMsg(data.message, 'success');
+        ['f-name','f-slots'].forEach(id => document.getElementById(id).value = '');
+        loadFields();
+    } else {
+        showMsg(data.error, 'error');
+    }
+}
+
+async function updateStatus(id, status) {
+    const res = await fetch(API + '/fields/' + id + '/status', {
+        method: 'PUT', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({status: status})
+    });
+    const data = await res.json();
+    if (res.ok) {
+        showMsg(data.message, 'success');
+        loadFields();
+    } else {
+        showMsg(data.error, 'error');
+    }
+}
+
+async function loadReservations() {
+    const res = await fetch(API + '/reservations');
+    const data = await res.json();
+    const tbody = document.querySelector('#res-table tbody');
+    tbody.innerHTML = data.data.map(r => `
+        <tr>
+            <td>${r.id}</td>
+            <td>${r.field_name}</td>
+            <td>${r.field_type}</td>
+            <td>${r.date}</td>
+            <td>${r.time_slot}</td>
+            <td>${r.member_name}</td>
+            <td>${r.aircraft_id || '-'}</td>
+        </tr>
+    `).join('');
+}
+
+async function makeReservation() {
+    const aircraftId = document.getElementById('r-aircraft').value;
+    const body = {
+        field_id: parseInt(document.getElementById('r-field').value),
+        date: document.getElementById('r-date').value,
+        time_slot: document.getElementById('r-slot').value,
+        member_name: document.getElementById('r-name').value,
+        member_phone: document.getElementById('r-phone').value,
+        aircraft_id: aircraftId ? parseInt(aircraftId) : null
+    };
+    const res = await fetch(API + '/reservations', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(body)
+    });
+    const data = await res.json();
+    if (res.ok) {
+        showMsg(data.message, 'success');
+        ['r-date','r-name','r-phone'].forEach(id => document.getElementById(id).value = '');
+        loadReservations();
+        loadToday();
+    } else {
+        showMsg(data.error, 'error');
+    }
+}
+
+async function loadFlightLogs() {
+    const res = await fetch(API + '/flight-logs');
+    const data = await res.json();
+    const tbody = document.querySelector('#log-table tbody');
+    tbody.innerHTML = data.data.map(l => `
+        <tr>
+            <td>${l.id}</td>
+            <td>${l.date}</td>
+            <td>${l.member_name}</td>
+            <td>${l.aircraft_model}</td>
+            <td>${l.duration_min}</td>
+            <td>${l.weather}</td>
+        </tr>
+    `).join('');
+}
+
+async function addFlightLog() {
+    const body = {
+        aircraft_id: parseInt(document.getElementById('l-aircraft').value),
+        date: document.getElementById('l-date').value,
+        duration_min: parseInt(document.getElementById('l-duration').value),
+        weather: document.getElementById('l-weather').value,
+        member_name: document.getElementById('l-name').value
+    };
+    const res = await fetch(API + '/flight-logs', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(body)
+    });
+    const data = await res.json();
+    if (res.ok) {
+        showMsg(data.message, 'success');
+        ['l-date','l-duration','l-name'].forEach(id => document.getElementById(id).value = '');
+        loadFlightLogs();
+    } else {
+        showMsg(data.error, 'error');
+    }
+}
+
+async function loadToday() {
+    const fid = document.getElementById('t-field').value;
+    const url = API + '/reservations/today' + (fid ? '?field_id=' + fid : '');
+    const res = await fetch(url);
+    const data = await res.json();
+    document.getElementById('today-date').textContent = '今日日期：' + data.today;
+    const tbody = document.querySelector('#today-table tbody');
+    if (data.data.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#999;">今日暂无预约</td></tr>';
+    } else {
+        tbody.innerHTML = data.data.map(r => `
+            <tr>
+                <td>${r.id}</td>
+                <td>${r.field_name}</td>
+                <td>${r.field_type}</td>
+                <td>${r.time_slot}</td>
+                <td>${r.member_name}</td>
+                <td>${r.aircraft_id || '-'}</td>
+                <td>${r.member_phone}</td>
+            </tr>
+        `).join('');
+    }
+}
+
+async function loadStats() {
+    const res = await fetch(API + '/stats/field-type-monthly');
+    const data = await res.json();
+    document.getElementById('stats-title').textContent = data.month + ' 各场地类型预约统计';
+    const grid = document.getElementById('stats-grid');
+    if (data.data.length === 0) {
+        grid.innerHTML = '<p style="text-align:center;color:#999;grid-column:1/-1;">本月暂无预约数据</p>';
+    } else {
+        grid.innerHTML = data.data.map(s => `
+            <div class="stat-card">
+                <div class="num">${s.reservation_count}</div>
+                <div class="label">${s.field_type}场地</div>
+            </div>
+        `).join('');
+    }
+}
+
+document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.tab).classList.add('active');
+        if (btn.dataset.tab === 'today') loadToday();
+        if (btn.dataset.tab === 'stats') loadStats();
+    });
+});
+
+function init() {
+    const today = new Date().toISOString().split('T')[0];
+    ['r-date','l-date'].forEach(id => document.getElementById(id).value = today);
+    loadAircraft();
+    loadFields();
+    loadReservations();
+    loadFlightLogs();
+    loadToday();
+    loadStats();
+}
+
+init();
+</script>
+</body>
+</html>
